@@ -1,7 +1,7 @@
 ﻿#define ETAP1
 #define ETAP2
 #define ETAP3
-// #define ETAP4
+#define ETAP4
 // #define ETAP5
 
 using System.IO.Compression;
