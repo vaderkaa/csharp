@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LogVault.Tests/LogVault.Tests.csproj" />
+  <Project Path="LogVault/LogVault.csproj" />
+</Solution>
