@@ -51,11 +51,11 @@ public class PluginLoadContext : AssemblyLoadContext
 
 #### Zasada działania w skrócie
 
-* **Po co w ogóle istnieje (osobne pudełko w RAM):**
+* **Po co w ogóle istnieje (osobne pudełko w RAM):**   
 Zamiast wrzucać obcy plik `.dll` na stałe do głównego programu (`AssemblyLoadContext.Default`), tworzysz dla niego osobny, odizolowany kontener. Plik `.dll` na dysku zostaje nietknięty, a po zakończeniu pracy wtyczek w pamięci możesz wywołać `context.Unload()` i Garbage Collector posprząta cały załadowany zestaw z RAM.
-* **Dlaczego jest w `PluginHost`:**
+* **Dlaczego jest w `PluginHost`:**   
 Bo `PluginHost` to silnik odpowiedzialny za ładowanie i uruchamianie plików `.dll` — wtyczki (`SamplePlugins`) i kontrakty (`PluginContracts`) nie zajmują się własnym ładowaniem.
-* **`public PluginLoadContext() : base(isCollectible: true)`:**
+* **`public PluginLoadContext() : base(isCollectible: true)`:**   
 Konstruktor bezparametrowy (bo ścieżkę podamy dopiero później w metodzie `LoadFromAssemblyPath`), który przekazuje `isCollectible: true` do klasy bazowej — **tylko dzięki tej fladze** kontekst da się później wyładować z pamięci (`Unload()`).
-* **`protected override Assembly? Load(AssemblyName assemblyName) => null;`:**
+* **`protected override Assembly? Load(AssemblyName assemblyName) => null;`:**   
 Gdy wtyczka potrzebuje innych bibliotek wpisanych w swoim manifeście (np. `PluginContracts.dll`, `System.Console.dll`), .NET pyta ten kontekst, czy ma je sam załadować. Zwrócenie `null` oznacza: *„nie ładuj drugiej kopii do pudełka wtyczki — pożycz te same biblioteki z głównego programu (`PluginHost`), żeby obie strony widziały dokładnie te same definicje typów i atrybutów”*.
