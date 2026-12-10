@@ -80,7 +80,7 @@ finally
 }
 ```
 
-#### 3. Przeglądanie i filtrowanie typów (`System.Reflection`)
+#### Przeglądanie i filtrowanie typów (`System.Reflection`)
 
 * **Filtrowanie typów:**
     * **`asm.GetExportedTypes()`** — zwraca `Type[]` ze wszystkimi typami `public` z pliku `.dll`.
@@ -94,7 +94,7 @@ finally
 * **Nazwa klasy z kodu:**
     * `type.Name` — wbudowana właściwość zwracająca nazwę klasy (np. `"MojaKlasa"`).
 
-#### 4. Zbieranie i sortowanie wyników (LINQ + krotki)
+#### Zbieranie i sortowanie wyników (LINQ + krotki)
 
 * **Lista krotek:** `var lista = new List<(Type Typ, MojAtrybut Atrybut)>();` — pozwala trzymać razem definicję klasy (`Type`) i odczytane z niej metadane (`MojAtrybut`) bez tworzenia osobnej klasy pomocniczej.
 * **Sortowanie:**
