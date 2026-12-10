@@ -25,6 +25,3 @@
 2. **Zestaw (Assembly `.dll`):** Paczka zawierająca kod, manifest (nazwę, wersję, referencje) oraz metadane o typach i atrybutach.
 3. **Ładowanie (`AssemblyLoadContext`):** `PluginHost` ładuje wskazany plik `.dll` z dysku do izolowanego kontekstu w pamięci.
 4. **Refleksja (`System.Reflection`):** `PluginHost` przegląda typy z załadowanego `.dll`, czyta ich atrybuty (`GetCustomAttributes`), tworzy obiekty (`Activator.CreateInstance`) i wywołuje metody (`MethodInfo.Invoke`).
----
-
-Gotowa na napisanie pierwszego pliku (`PluginAttribute.cs`), czy chcesz jeszcze coś dopisać do tej notatki?
