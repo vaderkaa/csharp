@@ -59,3 +59,44 @@ Bo `PluginHost` to silnik odpowiedzialny za ładowanie i uruchamianie plików `.
 Konstruktor bezparametrowy (bo ścieżkę podamy dopiero później w metodzie `LoadFromAssemblyPath`), który przekazuje `isCollectible: true` do klasy bazowej — **tylko dzięki tej fladze** kontekst da się później wyładować z pamięci (`Unload()`).
 * **`protected override Assembly? Load(AssemblyName assemblyName) => null;`:**   
 Gdy wtyczka potrzebuje innych bibliotek wpisanych w swoim manifeście (np. `PluginContracts.dll`, `System.Console.dll`), .NET pyta ten kontekst, czy ma je sam załadować. Zwrócenie `null` oznacza: *„nie ładuj drugiej kopii do pudełka wtyczki — pożycz te same biblioteki z głównego programu (`PluginHost`), żeby obie strony widziały dokładnie te same definicje typów i atrybutów”*.
+
+Oto uniwersalna ściąga (szablon), którą możesz zastosować w każdym zadaniu z dynamicznego ładowania `.dll` i wyszukiwania klas przez refleksję w C#.
+
+# Ładowanie `.dll` i szukanie klas oznaczonych atrybutem
+
+#### Bezpieczne załadowanie i sprzątanie (`try / finally`)
+
+```csharp
+var context = new MyLoadContext();
+try
+{
+    Assembly asm = context.LoadFromAssemblyPath(sciezkaDoDll); // wczytuje plik .dll z dysku
+    AssemblyName info = asm.GetName(); // manifest zestawu: info.Name, info.Version
+    // ... dalsza praca z asm ...
+}
+finally
+{
+    context.Unload(); // ZAWSZE zamyka kontekst i odłącza plik (nawet przy błędzie w try)
+}
+```
+
+#### 3. Przeglądanie i filtrowanie typów (`System.Reflection`)
+
+* **Filtrowanie typów:**
+    * **`asm.GetExportedTypes()`** — zwraca `Type[]` ze wszystkimi typami `public` z pliku `.dll`.
+* **Sprawdzenie czy to zwykła klasa:**
+    * `type.IsClass` — `true`, jeśli to klasa (odrzuca `interface`, `struct`, `enum`).
+    * `type.IsAbstract` — `true`, jeśli klasa jest `abstract` lub `static` (nie da się z niej zrobić obiektu).
+* **Odczyt atrybutu z klasy:**
+    * `type.GetCustomAttribute<MojAtrybut>()` — zwraca obiekt `MojAtrybut` przyklejony do klasy lub `null`, jeśli klasa go nie ma.
+* **Sprawdzenie konstruktora bezparametrowego** *(wymagane przed użyciem `Activator.CreateInstance`)*:
+    * `type.GetConstructor(Type.EmptyTypes)` — szuka publicznego konstruktora `()`. Zwraca `ConstructorInfo` lub `null`, jeśli go brak.
+* **Nazwa klasy z kodu:**
+    * `type.Name` — wbudowana właściwość zwracająca nazwę klasy (np. `"MojaKlasa"`).
+
+#### 4. Zbieranie i sortowanie wyników (LINQ + krotki)
+
+* **Lista krotek:** `var lista = new List<(Type Typ, MojAtrybut Atrybut)>();` — pozwala trzymać razem definicję klasy (`Type`) i odczytane z niej metadane (`MojAtrybut`) bez tworzenia osobnej klasy pomocniczej.
+* **Sortowanie:**
+    * `.OrderBy(x => x.Atrybut.Priorytet)` — sortowanie główne (rosnąco).
+    * `.ThenBy(x => x.Atrybut.Nazwa)` — sortowanie dodatkowe (przy remisach).
