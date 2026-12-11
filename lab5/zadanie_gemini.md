@@ -281,7 +281,3 @@ Assembly: CommandRunnerWorkshop, Version: 1.0.0.0
 * **`prop.PropertyType.MakeByRefType()`** – wymagane przy szukaniu metod z parametrem `out T` lub `ref T` przez `GetMethod(...)`. Wynik parsowania odczytujemy po wywołaniu z tablicy argumentów (`args[2]`).
 * **`TargetInvocationException`** – każde `method.Invoke(...)` owija wyjątek rzucony wewnątrz docelowej metody w `TargetInvocationException`. Prawdziwy błąd siedzi zawsze w `ex.InnerException`.
 * **`GetConstructor(Type.EmptyTypes)`** – zwraca `null`, gdy brakuje publicznego konstruktora bezparametrowego, co pozwala uniknąć rzucania wyjątków przez `Activator.CreateInstance`.
-
-```
-
-```
