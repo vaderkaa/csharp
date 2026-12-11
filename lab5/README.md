@@ -208,3 +208,47 @@ var alc = new AssemblyLoadContext("PluginCtx", isCollectible: true);
 Assembly asm = alc.LoadFromAssemblyPath(Path.GetFullPath(dllPath));
 AssemblyName manifestName = asm.GetName(); // .Name, .Version
 ```
+
+# Notatka o poruszaniu się po properties
+
+```csharp
+using System.Reflection;
+
+public class Customer
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Balance { get; set; }
+    public string Info => $"{Name} (ID: {Id})"; // tylko get -> prop.CanWrite == false
+}
+
+// --- Odczyt i zapis wszystkich właściwości obiektu ---
+Customer klient = new Customer { Id = 1, Name = "Jan", Balance = 150.50m };
+Type typ = klient.GetType(); // lub: typeof(Customer)
+
+// 1. Pobranie tablicy wszystkich publicznych właściwości klasy
+PropertyInfo[] wlasciwosci = typ.GetProperties();
+
+foreach (PropertyInfo prop in wlasciwosci)
+{
+    // 2. Odczyt nazwy, typu oraz aktualnej wartości z obiektu 'klient'
+    object? aktualnaWartosc = prop.GetValue(klient);
+    Console.WriteLine($"{prop.Name} ({prop.PropertyType.Name}) = {aktualnaWartosc}");
+
+    // 3. Zapis nowej wartości (sprawdzamy CanWrite, bo inaczej poleci wyjątek dla właściwości bez 'set')
+    if (prop.CanWrite)
+    {
+        if (prop.PropertyType == typeof(string))
+        {
+            prop.SetValue(klient, "Anna");
+        }
+        else if (prop.PropertyType == typeof(int))
+        {
+            prop.SetValue(klient, 42);
+        }
+    }
+}
+
+Console.WriteLine($"Po zmianie: {klient.Info}, saldo: {klient.Balance}");
+// Wynik: Po zmianie: Anna (ID: 42), saldo: 150,50
+```
