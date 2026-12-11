@@ -100,3 +100,70 @@ finally
 * **Sortowanie:**
     * `.OrderBy(x => x.Atrybut.Priorytet)` — sortowanie główne (rosnąco).
     * `.ThenBy(x => x.Atrybut.Nazwa)` — sortowanie dodatkowe (przy remisach).
+
+# Refleksja
+
+#### 1. Tworzenie obiektu w ciemno (`Type` -> instancja)
+
+* `object obj = Activator.CreateInstance(type)!;` — tworzy obiekt nieznanej w czasie kompilacji klasy (wymaga publicznego konstruktora bez parametrów).
+* `T obj = new T();` — w metodzie generycznej `<T> where T : new()`.
+
+#### 2. Właściwości (`PropertyInfo`) — czytanie i wpisywanie
+
+* `PropertyInfo[] props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);`
+* **Sprawdzenie publicznego settera:** `if (!prop.CanWrite || prop.GetSetMethod() is null) continue;`
+* **Typ właściwości:** `prop.PropertyType` (np. `== typeof(string)`).
+* **Sprawdzenie atrybutu:** `MojAtrybut? attr = prop.GetCustomAttribute<MojAtrybut>();`
+* **Wpisanie wartości do obiektu:** `prop.SetValue(instance, nowaWartosc);`
+
+#### 3. Szukanie i wywoływanie `TryParse(string, IFormatProvider, out T)`
+
+* **`propType.MakeByRefType()`** — zamienia typ `T` na `out T` (czyli `T&`), wymagane przy szukaniu metod z `out`/`ref`:
+```csharp
+MethodInfo? tryParse = propType.GetMethod(
+    "TryParse",
+    BindingFlags.Public | BindingFlags.Static,
+    null,
+    new[] { typeof(string), typeof(IFormatProvider), propType.MakeByRefType() },
+    null
+);
+```
+* **Wywołanie metody `static` z parametrem `out`:**
+```csharp
+object?[] args = { tekst, CultureInfo.InvariantCulture, null };
+bool ok = (bool)tryParse.Invoke(null, args)!; // null = metoda static
+// jesli ok == true, gotowy wynik siedzi w args[2] -> prop.SetValue(obj, args[2]);
+```
+
+#### 4. Wywoływanie metody generycznej `<T>` dla typu znanego dopiero w trakcie działania (`MakeGenericMethod`)
+
+Gdy masz szablon `MojaKlasa.Metoda<T>(arg1, arg2)` i zmienną `Type propType`:
+
+```csharp
+MethodInfo otwarta = typeof(MojaKlasa).GetMethod(nameof(MojaKlasa.Metoda), BindingFlags.Public | BindingFlags.Static)!;
+MethodInfo zamknieta = otwarta.MakeGenericMethod(propType); // wstawia propType w miejsce <T>
+object? wynik = zamknieta.Invoke(null, new object[] { arg1, arg2 }); // null = static
+```
+
+#### 5. Szukanie i uruchamianie metod oznaczonych atrybutem
+
+* `MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance);`
+* Filtrowanie po atrybucie: `methods.Where(m => m.GetCustomAttribute<MojAtrybut>() is not null)`
+* **Wywołanie metody na obiekcie (bez parametrów):**
+`method.Invoke(obj, null);` *(pierwszy argument to instancja `obj`, drugi `null` lub `new object[] { ... }` gdy ma parametry)*.
+
+#### 6. Łapanie błędów z `Invoke()` (`TargetInvocationException`)
+
+Każdy wyjątek rzucony wewnątrz metody wywołanej przez `method.Invoke(...)` zostaje owinięty przez refleksję w `TargetInvocationException`. Prawdziwy błąd zawsze wyciągasz z `.InnerException`:
+
+```csharp
+try
+{
+    method.Invoke(obj, null);
+}
+catch (TargetInvocationException ex)
+{
+    Exception prawdziwyBlad = ex.InnerException ?? ex;
+    Console.WriteLine($"[FAIL] {prawdziwyBlad.Message}");
+}
+```
