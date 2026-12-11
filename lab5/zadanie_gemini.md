@@ -1,4 +1,4 @@
-# Warsztaty C# 3 – Zadanie: Silnik poleceń (`CommandRunner`)
+# Warsztaty C# – Zadanie: Silnik poleceń (`CommandRunner`)
 
 ## Cel zadania
 
