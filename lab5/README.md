@@ -167,3 +167,44 @@ catch (TargetInvocationException ex)
     Console.WriteLine($"[FAIL] {prawdziwyBlad.Message}");
 }
 ```
+
+# Notatka zbiorcza
+
+```csharp
+// 1. Własny atrybut (argument pozycyjny + nazwany)
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public class TaskAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+    public int Priority { get; set; } = 0;
+}
+
+// 2. Sprawdzenie konstruktora bezparametrowego i tworzenie obiektu
+ConstructorInfo? ctor = type.GetConstructor(Type.EmptyTypes);
+if (ctor is null) throw new InvalidOperationException($"Brak konstruktora w {type.Name}");
+object instance = ctor.Invoke(null); // lub Activator.CreateInstance(type)!
+
+// 3. Odczyt atrybutu
+var attr = type.GetCustomAttribute<TaskAttribute>();
+var propAttrs = Attribute.GetCustomAttributes(propInfo, typeof(TaskAttribute), inherit: true);
+
+// 4. Szukanie i wywołanie TryParse(string?, IFormatProvider?, out T)
+MethodInfo? tryParse = targetType.GetMethod(
+    "TryParse",
+    BindingFlags.Public | BindingFlags.Static,
+    [typeof(string), typeof(IFormatProvider), targetType.MakeByRefType()]
+);
+object?[] args = [rawText, CultureInfo.InvariantCulture, null];
+bool ok = (bool)tryParse!.Invoke(null, args)!;
+object? parsedValue = args[2];
+
+// 5. Wywołanie metody generycznej w runtime
+MethodInfo openGeneric = GetType().GetMethod(nameof(Deserialize))!;
+MethodInfo closedGeneric = openGeneric.MakeGenericMethod(propInfo.PropertyType);
+object? nestedObj = closedGeneric.Invoke(this, [nestedInput]);
+
+// 6. Izolowane ładowanie .dll + odczyt manifestu
+var alc = new AssemblyLoadContext("PluginCtx", isCollectible: true);
+Assembly asm = alc.LoadFromAssemblyPath(Path.GetFullPath(dllPath));
+AssemblyName manifestName = asm.GetName(); // .Name, .Version
+```
