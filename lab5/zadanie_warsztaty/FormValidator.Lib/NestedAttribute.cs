@@ -1,6 +1,6 @@
 namespace FormValidator.Lib;
 
-// TODO: Stage 3
+[AttributeUsage(AttributeTargets.Property)]
 public class NestedAttribute : Attribute
 {
 }
