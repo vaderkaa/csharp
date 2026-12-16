@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Stage.props" />
+  </Folder>
+  <Project Path="MiniDI.App/MiniDI.App.csproj" />
+  <Project Path="MiniDI.Lib/MiniDI.Lib.csproj" />
+  <Project Path="MiniDI.Test/MiniDI.Test.csproj" />
+  <Project Path="MiniDI.BonusTest/MiniDI.BonusTest.csproj" />
+</Solution>

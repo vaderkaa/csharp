@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MiniMod.Contracts\MiniMod.Contracts.csproj" />
+  </ItemGroup>
+
+	<Target Name="CopyPluginToHost" AfterTargets="Build">
+		<PropertyGroup>
+			<PluginsDir>$(SolutionDir)MiniMod.Host\bin\$(Configuration)\net10.0\Plugins</PluginsDir>
+		</PropertyGroup>
+
+		<RemoveDir Directories="$(PluginsDir)" />
+		<MakeDir Directories="$(PluginsDir)" />
+
+		<Copy SourceFiles="$(TargetPath)"
+			  DestinationFolder="$(PluginsDir)" />
+	</Target>
+</Project>
