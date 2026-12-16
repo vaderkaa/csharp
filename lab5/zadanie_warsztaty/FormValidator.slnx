@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Stage.props" />
+  </Folder>
+  <Project Path="FormValidator.App/FormValidator.App.csproj" />
+  <Project Path="FormValidator.Lib/FormValidator.Lib.csproj" />
+  <Project Path="FormValidator.Test/FormValidator.Test.csproj" />
+</Solution>
