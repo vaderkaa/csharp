@@ -226,7 +226,8 @@ bool isValidOptionType =
     type == typeof(string) ||
     type.GetInterfaces().Any(x =>
         x.IsGenericType &&
-        x.GetGenericTypeDefinition() == typeof(IParsable<>));
+        x.GetGenericTypeDefinition() == typeof(IParsable<>) &&
+        x.GetGenericArguments()[0] == type); // <-- to zabezpiecza przed Pies : IParsable<int>
 
 if (!isValidOptionType)
 {
@@ -234,10 +235,111 @@ if (!isValidOptionType)
 }
 ```
 
-## 7. Najczęstsze błędy i pułapki
+## 7. Praca z metodami (`MethodInfo`), `TryParse` i wyjątkami
+
+| Metoda / Właściwość | Co robi i kiedy używać |
+| --- | --- |
+| `type.GetMethods(...)` | Pobiera metody typu (np. z flagami `BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly`). |
+| `method.GetParameters()` | Zwraca `ParameterInfo[]` z nazwami i typami parametrów metody. |
+| `param.ParameterType.IsByRef` | Sprawdza, czy parametr jest przekazany przez `ref` lub `out`. |
+| `targetType.MakeByRefType()` | Tworzy typ `ref`/`out` (np. `int&`), potrzebny przy szukaniu metod typu `TryParse` przez `GetMethod`. |
+| `method.Invoke(instance, args)` | Wywołuje metodę w locie. Dla metody `static` pierwszym argumentem jest `null`. |
+
+```csharp
+// 1. Dynamiczne wyszukanie i wywołanie TryParse(string, IFormatProvider, out T)
+static bool TryParseArgument(Type targetType, string value, out object? parsed)
+{
+    parsed = null;
+
+    MethodInfo? tryParse = targetType.GetMethod(
+        "TryParse",
+        BindingFlags.Public | BindingFlags.Static,
+        [typeof(string), typeof(IFormatProvider), targetType.MakeByRefType()]);
+
+    if (tryParse is null) return false;
+
+    object?[] invokeArgs = [value, CultureInfo.InvariantCulture, null];
+    bool success = (bool)tryParse.Invoke(null, invokeArgs)!;
+
+    if (success)
+    {
+        // Wynik parametru `out` wraca w tablicy argumentów pod jego indeksem
+        parsed = invokeArgs[2];
+    }
+
+    return success;
+}
+
+// 2. Wywołanie metody instancyjnej i rozpakowanie wyjątku
+try
+{
+    object? result = method.Invoke(instance, args);
+}
+catch (TargetInvocationException ex)
+{
+    // Refleksja zawsze opakowuje wyjątek z wnętrza metody w TargetInvocationException
+    string message = ex.InnerException?.Message ?? ex.Message;
+    Console.WriteLine($"Błąd w metodzie: {message}");
+}
+
+```
+
+> **Warto pamiętać:** Przy zamianie wyniku na tekst oraz przy parsowaniu używaj `CultureInfo.InvariantCulture` (np. `Convert.ToString(result, CultureInfo.InvariantCulture)`), żeby uniknąć problemów z przecinkiem zamiast kropki w liczbach zmiennoprzecinkowych.
+
+## 8. Dynamiczne ładowanie zestawów (`AssemblyLoadContext`) i zasoby osadzone
+
+Normalnie załadowanego pliku `.dll` nie da się zwolnić z pamięci aż do zamknięcia programu. Żeby móc go bezpiecznie wyładować, trzeba użyć własnego, zwalnialnego `AssemblyLoadContext`.
+
+| Metoda / Właściwość | Co robi |
+| --- | --- |
+| `assembly.GetName().Name` | Zwraca krótką nazwę zestawu (np. `"MyPlugin"`). `Assembly` nie ma właściwości `.Name`. |
+| `assembly.GetName().Version` | Zwraca wersję zestawu (`Version?`). |
+| `assembly.GetCustomAttribute<T>()` | Pobiera atrybut na poziomie całego zestawu (np. `[PluginPack]` albo systemowy `[AssemblyDescription]`). |
+| `assembly.GetManifestResourceNames()` | Zwraca nazwy wszystkich plików (zasobów) osadzonych wewnątrz `.dll`. |
+| `assembly.GetManifestResourceStream(name)` | Otwiera strumień do odczytu wybranego zasobu osadzonego. |
+
+```csharp
+// 1. Tworzenie zwalnialnego kontekstu i ładowanie pliku .dll
+var context = new AssemblyLoadContext(name: null, isCollectible: true);
+Assembly assembly = context.LoadFromAssemblyPath(Path.GetFullPath(path)); // wymaga pełnej ścieżki
+
+// 2. Odczyt nazwy, wersji i atrybutu zestawu
+string? name = assembly.GetName().Name;
+Version? version = assembly.GetName().Version;
+string? description = assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description;
+
+// 3. Odczyt zasobu osadzonego (embedded resource), np. readme.txt
+string? readme = null;
+foreach (string resourceName in assembly.GetManifestResourceNames())
+{
+    if (resourceName.EndsWith("readme.txt", StringComparison.OrdinalIgnoreCase))
+    {
+        using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is not null)
+        {
+            using var reader = new StreamReader(stream);
+            readme = reader.ReadToEnd();
+        }
+        break;
+    }
+}
+
+// 4. Zwolnienie kontekstu po zakończeniu pracy (najlepiej przez IDisposable + `using`)
+context.Unload();
+
+```
+
+> **Kiedy używać `EndsWith`:** Nazwy zasobów osadzonych zawierają przedrostek z przestrzenią nazw projektu (np. `MyPlugin.Docs.readme.txt`), więc bezpieczniej sprawdzać końcówkę nazwy niż dokładną równość.
+
+## 9. Najczęstsze błędy i pułapki
 
 1. **Odwrócone `IsAssignableFrom`** — zawsze pisz `typeof(KlasaBazowa).IsAssignableFrom(sprawdzanyTyp)`.
 2. **`prop.GetType()` zamiast `prop.PropertyType`** — pierwsze zwraca `PropertyInfo`, drugie faktyczny typ właściwości (np. `int`, `string`).
 3. **Brak `!x.IsAbstract` przy `CreateInstance`** — próba utworzenia instancji klasy abstrakcyjnej rzuca `MissingMethodException`.
 4. **Brak `set;` w właściwościach opcjonalnych atrybutu** — nie da się wtedy podać parametru nazwanego w `[MyAttr(Long = "abc")]`.
 5. **Kolejność sprawdzania prefiksów (`--` vs `-`)** — każdy napis zaczynający się od `--` zaczyna się też od `-`, więc zawsze najpierw sprawdzaj dłuższy prefiks.
+6. **Niepełne sprawdzanie `IParsable<>`** — bez warunku `x.GetGenericArguments()[0] == type` przejdzie dziwna klasa typu `class Pies : IParsable<int>`.
+7. **Brak sprawdzenia konstruktora bezparametrowego** — przed `Activator.CreateInstance(type)` warto upewnić się, że `type.GetConstructor(Type.EmptyTypes) is not null`.
+8. **Brak `CultureInfo.InvariantCulture`** — na polskim systemie `double` parsuje i wypisuje przecinek zamiast kropki.
+9. **Łapanie samego `ex.Message` po `method.Invoke`** — prawdziwy błąd siedzi w `ex.InnerException` wyjątku `TargetInvocationException`.
+10. **Względna ścieżka w `LoadFromAssemblyPath`** — zawsze owijaj ją w `Path.GetFullPath(path)`, bo inaczej metoda rzuci wyjątek.
