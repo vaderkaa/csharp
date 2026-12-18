@@ -5,17 +5,17 @@ internal class Program
 {
     private static void Main()
     {
+        Assembly assembly = Assembly.GetExecutingAssembly();
+
+        var name = assembly.GetName();
+        var description = assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description;
+
+        Console.WriteLine($"Nazwa: {name.Name}");
+        Console.WriteLine($"Wersja: {name.Version}");
+        Console.WriteLine($"Opis: {description}");
+
         try
         {
-            Assembly assembly = Assembly.GetExecutingAssembly();
-
-            var name = assembly.GetName();
-            var description = assembly.GetCustomAttribute<AssemblyDescriptionAttribute>()?.Description;
-
-            Console.WriteLine($"Nazwa: {name.Name}");
-            Console.WriteLine($"Wersja: {name.Version}");
-            Console.WriteLine($"Opis: {description}");
-
             SharpConfigAssemblyValidator.Validate(assembly);
         }
         catch (AggregateException ex)
@@ -26,7 +26,36 @@ internal class Program
             }
         }
 
-        // TODO: Etap 4 - wczytanie zasobu settings.ini
+        string resourceName = $"{assembly.GetName().Name}.settings.ini";
+
+        using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream is null)
+        {
+            Console.WriteLine($"Nie znaleziono zasobu: {resourceName}");
+            return;
+        }
+
+        using var reader = new StreamReader(stream);
+        var lines = new List<string>();
+        while (!reader.EndOfStream)
+        {
+            string? line = reader.ReadLine();
+            if (line is not null)
+                lines.Add(line);
+        }
+
+        var result = ConfigLoader.Load<ServerConfig>(lines);
+
+        if (result.IsSuccess)
+        {
+            var cfg = result.Config!;
+            Console.WriteLine($"{cfg.Host}: {cfg.Port}, timeout: {cfg.Timeout}, verbose: {cfg.Verbose}");
+        }
+        else
+        {
+            foreach (var error in result.Errors)
+                Console.WriteLine(error);
+        }
     }
 }
 

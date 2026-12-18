@@ -11,6 +11,6 @@
     <ProjectReference Include="..\SharpConfig\SharpConfig.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- TODO: Etap 4 - dodaj settings.ini jako zasób osadzony -->
+	  <EmbeddedResource Include="settings.ini" />
   </ItemGroup>
 </Project>
